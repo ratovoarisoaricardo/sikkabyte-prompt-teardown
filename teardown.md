@@ -1,6 +1,6 @@
 # Sprint 1: Prompt Teardown — Five Fintech Prompts
 
-**Author:** Ratovoarisoa Mendrika Manjaka Ricardo | **Timestamp:** 2026-12-13 00:42 IST (before Sun 13 Dec 22:15 deadline)  
+**Author:** Ratovoarisoa Mendrika Manjaka Ricardo | **Date:** 13 December 2026  
 **Repo:** https://github.com/ratovoarisoaricardo/sikkabyte-prompt-teardown  
 **Env:** Node.js `v24.11.1`, Python `3.10.2`, SQLite `3.35.5` (`sqlite3`). PostgreSQL 16 was unavailable locally, so Pair 5 ran in SQLite `3.35.5` (supports window functions) while checking PostgreSQL 16 docs.
 
