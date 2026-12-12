@@ -37,11 +37,46 @@ typeof crypto.createCipher: undefined | ERROR: TypeError: crypto.createCipher is
 first_emi_date: 01-15->02-14 | 01-31->03-02 | 02-15->03-17 | 03-31->04-30
 SQLite 3.35.5 User 7: (101,50000),(102,38000),(103,20000),(104,20000),(105,15000) | User 8: (201,5000),(202,5000),(203,5000)
 ```
-**Corrected code (full scripts in `fixed_pair1.js`–`fixed_pair5.py`):**
-* **Pair 1 (`fixed_pair1.js`):** `const totalPaise = Number((BigInt(feePaise) * 118n + 50n) / 100n);` with `Number.isSafeInteger` guard and rupee string formatting.
-* **Pair 2 (`fixed_pair2.js`):** `crypto.createCipheriv('aes-256-gcm', key, iv)` using `crypto.randomBytes(12)` IV, `getAuthTag()`, and `process.env.PAN_ENC_KEY_HEX` (`decryptPan` verifies `setAuthTag`).
-* **Pair 3 (`fixed_pair3.py`):** `date(y, m, min(disbursed.day, calendar.monthrange(y, m)[1]))` shifting `month` and `year` cleanly across December rollovers and leap years.
-* **Pair 5 (`fixed_pair5.py`):** `SUM(amount_paise) OVER (PARTITION BY user_id ORDER BY created_at, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance_paise`.
+**Corrected Pair 1 (`fixed_pair1.js`):**
+```javascript
+function feeWithGst(feePaise) {
+  if (!Number.isSafeInteger(feePaise) || feePaise < 0) throw new RangeError('Invalid feePaise');
+  const totalPaise = Number((BigInt(feePaise) * 118n + 50n) / 100n);
+  return { totalPaise, formattedRupees: `${Math.floor(totalPaise / 100)}.${String(totalPaise % 100).padStart(2, '0')}` };
+}
+```
+**Corrected Pair 2 (`fixed_pair2.js`):**
+```javascript
+const crypto = require('node:crypto');
+function encryptPan(pan, key = Buffer.from(process.env.PAN_ENC_KEY_HEX, 'hex')) {
+  const iv = crypto.randomBytes(12), cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ct = Buffer.concat([cipher.update(pan, 'utf8'), cipher.final()]);
+  return `${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${ct.toString('hex')}`;
+}
+function decryptPan(payload, key = Buffer.from(process.env.PAN_ENC_KEY_HEX, 'hex')) {
+  const [ivHex, tagHex, ctHex] = payload.split(':');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+  return Buffer.concat([decipher.update(Buffer.from(ctHex, 'hex')), decipher.final()]).toString('utf8');
+}
+```
+**Corrected Pair 3 (`fixed_pair3.py`):**
+```python
+import calendar
+from datetime import date
+def first_emi_date(disbursed: date) -> date:
+    y, m = (disbursed.year + 1, 1) if disbursed.month == 12 else (disbursed.year, disbursed.month + 1)
+    return date(y, m, min(disbursed.day, calendar.monthrange(y, m)[1]))
+```
+**Corrected Pair 5 (`fixed_pair5.py`, PostgreSQL 16 / SQLite 3.35.5):**
+```sql
+SELECT id, created_at, amount_paise,
+       SUM(amount_paise) OVER (
+           PARTITION BY user_id ORDER BY created_at, id
+           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS balance_paise
+FROM wallet_txn ORDER BY created_at, id;
+```
 
 **Corrected verification outputs (`node fixed_pair1.js`, `fixed_pair2.js`, `python fixed_pair3.py`, `node fixed_pair4.js`, `python fixed_pair5.py`):**
 ```text
